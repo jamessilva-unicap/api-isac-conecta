@@ -23,6 +23,10 @@ describe('AppController (e2e)', () => {
       .expect('Hello World!');
   });
 
+  it('protects private routes by default', () => {
+    return request(app.getHttpServer()).get('/impact').expect(401);
+  });
+
   afterEach(async () => {
     await app.close();
   });

@@ -4,25 +4,44 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { SupabaseService } from '../supabase/supabase.service.js';
+import { ACCESS_TOKEN_COOKIE, readCookie } from './auth.cookies.js';
+import { IS_PUBLIC_KEY } from './public.decorator.js';
 
 export interface AuthenticatedRequest {
-  headers: Record<string, string | string[] | undefined>;
+  headers: Record<string, string | string[] | undefined> & { cookie?: string };
   user?: { id: string; email?: string; role: string };
 }
 
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(private readonly supabase: SupabaseService) {}
+  constructor(
+    private readonly supabase: SupabaseService,
+    private readonly reflector: Reflector,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+
+    if (isPublic) {
+      return true;
+    }
+
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
 
     const header = request.headers.authorization;
     const authorization = Array.isArray(header) ? header[0] : header;
-    const [type, token] = authorization?.split(' ') ?? [];
+    const [type, bearerToken] = authorization?.split(' ') ?? [];
+    const token =
+      type?.toLowerCase() === 'bearer' && bearerToken
+        ? bearerToken
+        : readCookie(request.headers.cookie, ACCESS_TOKEN_COOKIE);
 
-    if (type !== 'Bearer' || !token) {
+    if (!token) {
       throw new UnauthorizedException('Token não informado');
     }
 

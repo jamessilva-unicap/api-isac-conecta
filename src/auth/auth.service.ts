@@ -1,0 +1,85 @@
+import {
+  BadRequestException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { SupabaseService } from '../supabase/supabase.service.js';
+
+export interface SignUpPayload {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+@Injectable()
+export class AuthService {
+  constructor(private readonly supabase: SupabaseService) {}
+
+  async signUp(payload: SignUpPayload) {
+    if (
+      typeof payload?.name !== 'string' ||
+      !payload.name.trim() ||
+      typeof payload.email !== 'string' ||
+      !payload.email.trim() ||
+      typeof payload.password !== 'string' ||
+      payload.password.length < 6
+    ) {
+      throw new BadRequestException('Nome, e-mail e senha válida são obrigatórios');
+    }
+
+    const { data, error } = await this.supabase
+      .createAuthClient()
+      .auth.signUp({
+        email: payload.email.trim(),
+        password: payload.password,
+        options: { data: { full_name: payload.name.trim() } },
+      });
+
+    if (error) {
+      throw new BadRequestException(error.message);
+    }
+
+    return data;
+  }
+
+  async login(payload: LoginPayload) {
+    if (
+      typeof payload?.email !== 'string' ||
+      !payload.email.trim() ||
+      typeof payload.password !== 'string' ||
+      !payload.password
+    ) {
+      throw new BadRequestException('E-mail e senha são obrigatórios');
+    }
+
+    const { data, error } = await this.supabase
+      .createAuthClient()
+      .auth.signInWithPassword({
+        email: payload.email.trim(),
+        password: payload.password,
+      });
+
+    if (error || !data.session) {
+      throw new UnauthorizedException('E-mail ou senha inválidos');
+    }
+
+    return data;
+  }
+
+  async refresh(refreshToken: string) {
+    const { data, error } = await this.supabase
+      .createAuthClient()
+      .auth.refreshSession({ refresh_token: refreshToken });
+
+    if (error || !data.session) {
+      throw new UnauthorizedException('Sessão expirada. Faça login novamente.');
+    }
+
+    return data;
+  }
+}
