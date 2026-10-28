@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { SupabaseService } from '../supabase/supabase.service.js';
@@ -41,6 +42,7 @@ export class AuthService {
       });
 
     if (error) {
+      this.throwIfFetchFailed(error);
       throw new BadRequestException(error.message);
     }
 
@@ -64,6 +66,10 @@ export class AuthService {
         password: payload.password,
       });
 
+    if (error) {
+      this.throwIfFetchFailed(error);
+    }
+
     if (error || !data.session) {
       throw new UnauthorizedException('E-mail ou senha inválidos');
     }
@@ -76,10 +82,25 @@ export class AuthService {
       .createAuthClient()
       .auth.refreshSession({ refresh_token: refreshToken });
 
+    if (error) {
+      this.throwIfFetchFailed(error);
+    }
+
     if (error || !data.session) {
       throw new UnauthorizedException('Sessão expirada. Faça login novamente.');
     }
 
     return data;
+  }
+
+  private throwIfFetchFailed(error: { name?: string; message: string }): void {
+    if (
+      error.name === 'AuthRetryableFetchError' ||
+      error.message.toLowerCase().includes('fetch failed')
+    ) {
+      throw new ServiceUnavailableException(
+        'Serviço de autenticação indisponível. Verifique SUPABASE_URL e a conexão do projeto.',
+      );
+    }
   }
 }
