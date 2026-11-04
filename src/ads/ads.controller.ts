@@ -14,6 +14,7 @@ import {
   type AdModerationAction,
   type CreateAdFromAIPayload,
   type AdPayload,
+  type RawMessagePayload,
 } from './ads.service.js';
 import { Public, Roles } from '../auth/index.js';
 
@@ -31,6 +32,14 @@ export class AdsController {
   @Get()
   getActiveAds() {
     return this.adsService.getActiveAds();
+  }
+
+  @Post('raw-messages')
+  submitRawMessage(
+    @Req() request: AuthenticatedRequest,
+    @Body() body: RawMessagePayload,
+  ) {
+    return this.adsService.submitRawMessage(request.user!.id, body);
   }
 
   @Roles('admin')

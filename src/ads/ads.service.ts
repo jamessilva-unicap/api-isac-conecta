@@ -19,6 +19,10 @@ export interface CreateAdFromAIPayload extends AdPayload {
   raw_message_id: string;
 }
 
+export interface RawMessagePayload {
+  content: string;
+}
+
 export type AdModerationAction = 'approve' | 'reject';
 
 @Injectable()
@@ -30,7 +34,7 @@ export class AdsService {
       .getClient()
       .from('ads')
       .select(
-        'id, user_id, title, description, price, contact_phone, location, category_id, is_verified, is_highlighted, status, created_at, categories(name)',
+        'id, title, description, price, contact_phone, location, category_id, is_highlighted, status, created_at, categories(name)',
       )
       .eq('status', 'active')
       .order('is_highlighted', { ascending: false })
@@ -168,6 +172,25 @@ export class AdsService {
       })
       .select()
       .single();
+    if (error) this.throwDatabaseError(error);
+    return data;
+  }
+
+  async submitRawMessage(userId: string, payload: RawMessagePayload) {
+    if (typeof payload?.content !== 'string' || !payload.content.trim()) {
+      throw new BadRequestException('Informe a mensagem do anúncio.');
+    }
+    if (payload.content.trim().length > 5000) {
+      throw new BadRequestException('A mensagem deve ter no máximo 5000 caracteres.');
+    }
+
+    const { data, error } = await this.supabaseService
+      .getClient()
+      .from('raw_messages')
+      .insert({ user_id: userId, content: payload.content.trim() })
+      .select('id, user_id, content, status, created_at')
+      .single();
+
     if (error) this.throwDatabaseError(error);
     return data;
   }
