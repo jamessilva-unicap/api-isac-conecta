@@ -19,6 +19,16 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+alter table public.profiles
+  add column if not exists email text not null default '',
+  add column if not exists name text not null default '',
+  add column if not exists phone text,
+  add column if not exists avatar_url text,
+  add column if not exists bio text,
+  add column if not exists role text not null default 'member',
+  add column if not exists created_at timestamptz not null default now(),
+  add column if not exists updated_at timestamptz not null default now();
+
 create table if not exists public.shops (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null unique references public.profiles(id) on delete cascade,
@@ -32,6 +42,21 @@ create table if not exists public.shops (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.shops
+  add column if not exists user_id uuid references public.profiles(id) on delete cascade,
+  add column if not exists name text not null default '',
+  add column if not exists description text,
+  add column if not exists category_id uuid references public.categories(id) on delete set null,
+  add column if not exists cnpj text,
+  add column if not exists address text,
+  add column if not exists phone text,
+  add column if not exists logo_url text,
+  add column if not exists created_at timestamptz not null default now(),
+  add column if not exists updated_at timestamptz not null default now();
+
+create unique index if not exists shops_user_id_unique_idx
+  on public.shops (user_id);
 
 create table if not exists public.ads (
   id uuid primary key default gen_random_uuid(),
@@ -49,6 +74,10 @@ create table if not exists public.ads (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.ads
+  add column if not exists user_id uuid references public.profiles(id) on delete cascade,
+  add column if not exists is_verified boolean not null default false;
 
 create table if not exists public.reports (
   id uuid primary key default gen_random_uuid(),
