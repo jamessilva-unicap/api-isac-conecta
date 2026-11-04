@@ -13,19 +13,22 @@ PORT=3001
 CORS_ORIGIN=http://localhost:3000
 ```
 
-`SUPABASE_KEY` deve ser a chave de servidor utilizada pela API, mantida em segredo e nunca exposta ao BKO. Não use `NEXT_PUBLIC_` nesta chave.
+`SUPABASE_KEY` deve ser a chave secreta de servidor do Supabase (`service_role`/secret key, com acesso administrativo ao banco), mantida em segredo e nunca exposta ao BKO. A API consulta papéis e gerencia perfis apesar das políticas RLS; usar a chave pública `anon` pode causar o erro “Não foi possível carregar as permissões do usuário.” Não use `NEXT_PUBLIC_` nesta chave.
 
 Execute `supabase/migrations/20261104000000_initial_schema.sql` no SQL Editor do projeto Supabase. A migration cria as tabelas `profiles`, `shops`, `categories`, `ads` e `reports`, triggers e políticas RLS; não insere dados de demonstração.
 
-Crie uma conta pelo BKO e promova o primeiro moderador pelo SQL Editor:
+Crie uma conta pelo BKO, confirme o e-mail e promova essa conta a administradora pelo SQL Editor. Substitua pelo e-mail da conta já confirmada:
 
 ```sql
 update public.profiles
 set role = 'admin'
-where email = 'moderador@exemplo.com';
+where lower(email) = lower('seu-email@exemplo.com')
+returning id, email, role;
 ```
 
-Entre como moderador e cadastre as categorias no painel. O cadastro pode exigir confirmação de e-mail conforme as configurações de Auth do Supabase. Para banco com tabelas existentes, revise o schema atual antes de aplicar a migration: `create table if not exists` não altera tabelas preexistentes.
+O resultado deve retornar exatamente o perfil promovido. Saia e entre novamente no BKO para atualizar a sessão. A conta administradora poderá abrir **Usuários** e editar nome, telefone, biografia e papel (membro, moderador ou administrador). Administradores não podem remover o próprio papel.
+
+Entre como administrador e cadastre as categorias no painel. O cadastro pode exigir confirmação de e-mail conforme as configurações de Auth do Supabase. Para banco com tabelas existentes, revise o schema atual antes de aplicar a migration: `create table if not exists` não altera tabelas preexistentes.
 
 ## Responsabilidades e endpoints
 
@@ -33,6 +36,7 @@ Entre como moderador e cadastre as categorias no painel. O cadastro pode exigir 
 - `ads`: vitrine (`GET /ads`), CRUD dos anúncios próprios, ingestão e fila/decisão de moderação.
 - `categories`: consulta pública e CRUD restrito a moderadores.
 - `users/profile`, `shops/my-shop`: leitura e edição dos dados do usuário autenticado.
+- `admin/users`: listagem e edição de perfis e papéis, restrita a administradores.
 - `reports`: criação autenticada e gerenciamento por moderadores.
 
 Os endpoints autenticados derivam o usuário do token validado pela API; IDs de proprietário nunca são aceitos do cliente. A autorização de moderadores é verificada pela role do perfil.

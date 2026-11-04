@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -10,6 +11,10 @@ export interface ProfilePayload {
   name: string;
   phone?: string | null;
   bio?: string | null;
+}
+
+export interface AdminProfilePayload extends ProfilePayload {
+  role: 'member' | 'moderator' | 'admin';
 }
 
 export interface ShopPayload {
@@ -93,16 +98,44 @@ export class CommunityService {
     return data;
   }
 
+  async getUserProfiles() {
+    const { data, error } = await this.supabase
+      .getClient()
+      .from('profiles')
+      .select('id, name, email, phone, avatar_url, bio, role, created_at')
+      .order('created_at', { ascending: false });
+    if (error) this.throwDatabaseError(error);
+    return data;
+  }
+
+  async updateManagedProfile(userId: string, actorId: string, payload: AdminProfilePayload) {
+    this.validateProfilePayload(payload);
+    if (!['member', 'moderator', 'admin'].includes(payload.role)) {
+      throw new BadRequestException('Selecione um papel válido para o usuário.');
+    }
+    if (userId === actorId && payload.role !== 'admin') {
+      throw new ForbiddenException('Você não pode remover seu próprio acesso de administrador.');
+    }
+
+    const { data, error } = await this.supabase
+      .getClient()
+      .from('profiles')
+      .update({
+        name: payload.name.trim(),
+        phone: payload.phone?.trim() || null,
+        bio: payload.bio?.trim() || null,
+        role: payload.role,
+      })
+      .eq('id', userId)
+      .select('id, name, email, phone, avatar_url, bio, role, created_at')
+      .maybeSingle();
+    if (error) this.throwDatabaseError(error);
+    if (!data) throw new NotFoundException('Perfil não encontrado.');
+    return data;
+  }
+
   async updateProfile(userId: string, email: string | undefined, payload: ProfilePayload) {
-    if (typeof payload?.name !== 'string' || payload.name.trim().length < 2 || payload.name.trim().length > 120) {
-      throw new BadRequestException('O nome deve ter entre 2 e 120 caracteres.');
-    }
-    if (payload.phone != null && (typeof payload.phone !== 'string' || payload.phone.length > 30)) {
-      throw new BadRequestException('O telefone deve ter no máximo 30 caracteres.');
-    }
-    if (payload.bio != null && (typeof payload.bio !== 'string' || payload.bio.length > 500)) {
-      throw new BadRequestException('A biografia deve ter no máximo 500 caracteres.');
-    }
+    this.validateProfilePayload(payload);
 
     const { data, error } = await this.supabase
       .getClient()
@@ -119,6 +152,18 @@ export class CommunityService {
     if (error) this.throwDatabaseError(error);
     if (!data) throw new NotFoundException('Perfil não encontrado.');
     return data;
+  }
+
+  private validateProfilePayload(payload: ProfilePayload) {
+    if (typeof payload?.name !== 'string' || payload.name.trim().length < 2 || payload.name.trim().length > 120) {
+      throw new BadRequestException('O nome deve ter entre 2 e 120 caracteres.');
+    }
+    if (payload.phone != null && (typeof payload.phone !== 'string' || payload.phone.length > 30)) {
+      throw new BadRequestException('O telefone deve ter no máximo 30 caracteres.');
+    }
+    if (payload.bio != null && (typeof payload.bio !== 'string' || payload.bio.length > 500)) {
+      throw new BadRequestException('A biografia deve ter no máximo 500 caracteres.');
+    }
   }
 
   async getShop(userId: string) {

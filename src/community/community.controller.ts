@@ -13,6 +13,7 @@ import type { AuthenticatedRequest } from '../auth/auth.guard.js';
 import { Public, Roles } from '../auth/index.js';
 import {
   CommunityService,
+  type AdminProfilePayload,
   type CreateReportPayload,
   type ProfilePayload,
   type ReportStatus,
@@ -45,6 +46,22 @@ export class CommunityController {
   @Delete('categories/:id')
   deleteCategory(@Param('id') id: string) {
     return this.communityService.deleteCategory(id);
+  }
+
+  @Roles('admin')
+  @Get('admin/users')
+  getUserProfiles() {
+    return this.communityService.getUserProfiles();
+  }
+
+  @Roles('admin')
+  @Patch('admin/users/:id')
+  updateManagedProfile(
+    @Param('id') id: string,
+    @Req() request: AuthenticatedRequest,
+    @Body() body: AdminProfilePayload,
+  ) {
+    return this.communityService.updateManagedProfile(id, request.user!.id, body);
   }
 
   @Get('users/profile')
