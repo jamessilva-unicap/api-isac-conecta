@@ -15,18 +15,20 @@ CORS_ORIGIN=http://localhost:3000
 
 `SUPABASE_KEY` deve ser a chave secreta de servidor do Supabase (`service_role`/secret key, com acesso administrativo ao banco), mantida em segredo e nunca exposta ao BKO. A API consulta papéis e gerencia perfis apesar das políticas RLS; usar a chave pública `anon` pode causar o erro “Não foi possível carregar as permissões do usuário.” Não use `NEXT_PUBLIC_` nesta chave.
 
-Execute `supabase/migrations/20261104000000_initial_schema.sql` no SQL Editor do projeto Supabase. A migration cria as tabelas `profiles`, `shops`, `categories`, `ads` e `reports`, triggers e políticas RLS; não insere dados de demonstração.
+Execute `supabase/migrations/20261104000000_initial_schema.sql` no SQL Editor do projeto Supabase. A migration cria as tabelas `profiles`, `shops`, `categories`, `ads` e `reports`, triggers e políticas RLS; não insere dados de demonstração. A migration usa IDs inteiros para categorias para manter compatibilidade com a tabela `categories` legada; não converta nem apague os IDs já cadastrados.
 
 Crie uma conta pelo BKO, confirme o e-mail e promova essa conta a administradora pelo SQL Editor. Substitua pelo e-mail da conta já confirmada:
 
 ```sql
 update public.profiles
 set role = 'admin'
-where lower(email) = lower('seu-email@exemplo.com')
-returning id, email, role;
+from auth.users
+where profiles.id = auth.users.id
+  and lower(auth.users.email) = lower('seu-email@exemplo.com')
+returning profiles.id, auth.users.email, profiles.role;
 ```
 
-O resultado deve retornar exatamente o perfil promovido. Saia e entre novamente no BKO para atualizar a sessão. A conta administradora poderá abrir **Usuários** e editar nome, telefone, biografia e papel (membro, moderador ou administrador). Administradores não podem remover o próprio papel.
+O resultado deve retornar exatamente uma linha com o perfil promovido. Se a migration falhar ou já tiver sido executada parcialmente, pare e verifique a mensagem antes de tentar novamente; `create table if not exists` não converte automaticamente colunas existentes. Se não retornar linhas, confirme que a conta já existe em `auth.users` e que o perfil correspondente existe em `public.profiles`. Saia e entre novamente no BKO para atualizar a sessão. A conta administradora poderá abrir **Usuários** e editar nome, telefone, biografia e papel (membro, moderador ou administrador). Administradores não podem remover o próprio papel.
 
 Entre como administrador e cadastre as categorias no painel. O cadastro pode exigir confirmação de e-mail conforme as configurações de Auth do Supabase. Para banco com tabelas existentes, revise o schema atual antes de aplicar a migration: `create table if not exists` não altera tabelas preexistentes.
 
