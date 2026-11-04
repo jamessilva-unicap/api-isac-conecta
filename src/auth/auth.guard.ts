@@ -2,6 +2,7 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
+  InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -52,11 +53,15 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException('Token inválido ou expirado');
     }
 
-    const { data: profile } = await client
+    const { data: profile, error: profileError } = await client
       .from('profiles')
       .select('role')
       .eq('id', data.user.id)
       .maybeSingle();
+
+    if (profileError) {
+      throw new InternalServerErrorException('Não foi possível carregar as permissões do usuário.');
+    }
 
     request.user = {
       id: data.user.id,

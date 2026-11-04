@@ -24,13 +24,14 @@ export class AuthService {
   async signUp(payload: SignUpPayload) {
     if (
       typeof payload?.name !== 'string' ||
-      !payload.name.trim() ||
+      payload.name.trim().length < 2 ||
+      payload.name.trim().length > 120 ||
       typeof payload.email !== 'string' ||
-      !payload.email.trim() ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email.trim()) ||
       typeof payload.password !== 'string' ||
-      payload.password.length < 6
+      payload.password.length < 8
     ) {
-      throw new BadRequestException('Nome, e-mail e senha válida são obrigatórios');
+      throw new BadRequestException('Informe nome, e-mail válido e senha com pelo menos 8 caracteres.');
     }
 
     const { data, error } = await this.supabase

@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Post,
+  Get,
   Req,
   Res,
   UnauthorizedException,
@@ -14,11 +15,26 @@ import {
   setAuthCookies,
 } from './auth.cookies.js';
 import { AuthService, type LoginPayload, type SignUpPayload } from './auth.service.js';
+import type { AuthenticatedRequest } from './auth.guard.js';
 import { Public } from './public.decorator.js';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Get('me')
+  getCurrentUser(@Req() request: AuthenticatedRequest) {
+    return request.user;
+  }
+
+  @Public()
+  @Post('logout')
+  logout(
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    clearAuthCookies(response);
+    return { authenticated: false };
+  }
 
   @Public()
   @Post('signup')
