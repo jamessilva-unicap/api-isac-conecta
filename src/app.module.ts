@@ -7,6 +7,7 @@ import { AdsModule } from './ads/ads.module.js';
 import { ImpactModule } from './impact/impact.module.js';
 import { SupabaseModule } from './supabase/supabase.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { CommunityModule } from './community/community.module.js';
 import { AuthGuard, RolesGuard } from './auth/index.js';
 
 @Module({
@@ -16,6 +17,7 @@ import { AuthGuard, RolesGuard } from './auth/index.js';
     AuthModule,
     AdsModule,
     ImpactModule,
+    CommunityModule,
   ],
   controllers: [AppController],
   providers: [
