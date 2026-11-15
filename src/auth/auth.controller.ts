@@ -53,6 +53,9 @@ export class AuthController {
       authenticated: Boolean(session),
       expiresAt: session?.expires_at ?? null,
       requiresEmailConfirmation: !session,
+      confirmationEmailRequested: Boolean(
+        !session && data.user?.identities && data.user.identities.length > 0,
+      ),
       user: data.user,
     };
   }
